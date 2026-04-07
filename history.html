@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>NutriScan — History</title>
+<link rel="manifest" href="/manifest.json"/>
+<meta name="theme-color" content="#5bff8f"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+<link rel="stylesheet" href="/style.css"/>
+<style>
+/* ── WEEK STRIP ── */
+.week-strip { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom:16px; scrollbar-width:none; }
+.week-strip::-webkit-scrollbar { display:none; }
+.day-pill {
+  flex-shrink:0; display:flex; flex-direction:column; align-items:center;
+  gap:4px; padding:10px 14px; border-radius:14px; cursor:pointer;
+  border:1px solid var(--border); background:var(--surface);
+  transition:all 0.2s; min-width:52px;
+}
+.day-pill .d-name { font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; }
+.day-pill .d-num { font-family:'Syne',sans-serif; font-size:1.1rem; font-weight:700; }
+.day-pill .d-dot { width:6px; height:6px; border-radius:50%; background:var(--border); }
+.day-pill.has-data .d-dot { background:var(--accent); }
+.day-pill.active { border-color:var(--accent); background:var(--accent-dim); }
+.day-pill.active .d-name { color:var(--accent); }
+
+/* ── DAY SUMMARY ── */
+.day-summary {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; padding:18px 20px; margin-bottom:14px;
+}
+.day-summary-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+.day-date { font-family:'Syne',sans-serif; font-size:1rem; font-weight:700; }
+.day-cal { font-family:'Syne',sans-serif; font-size:1.3rem; font-weight:800; color:var(--accent); }
+.macro-bars { display:flex; flex-direction:column; gap:10px; }
+.macro-bar-row { display:flex; align-items:center; gap:10px; }
+.macro-bar-label { font-size:0.75rem; color:var(--muted); width:55px; flex-shrink:0; }
+.macro-bar-wrap { flex:1; }
+.macro-bar-val { font-size:0.78rem; font-weight:600; width:44px; text-align:right; flex-shrink:0; }
+
+/* ── WEIGHT CHART ── */
+.weight-chart-wrap { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:18px 20px; margin-bottom:14px; }
+.chart-title { font-family:'Syne',sans-serif; font-size:0.9rem; font-weight:700; margin-bottom:16px; }
+.chart-area { position:relative; height:120px; }
+canvas#weightChart { width:100%; height:120px; }
+.no-chart { text-align:center; color:var(--muted); font-size:0.82rem; padding:32px 0; }
+
+/* ── MEAL LIST ── */
+.hist-meal {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:12px 16px;
+  display:flex; align-items:center; gap:12px;
+  margin-bottom:8px;
+}
+.hm-icon { font-size:1.4rem; flex-shrink:0; }
+.hm-info { flex:1; min-width:0; }
+.hm-name { font-weight:500; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hm-macro { font-size:0.73rem; color:var(--muted); margin-top:2px; }
+.hm-cal { font-family:'Syne',sans-serif; font-weight:700; font-size:0.95rem; color:var(--accent); flex-shrink:0; }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="page-title">History</div>
+  <div style="font-size:0.78rem;color:var(--muted)" id="rangeLabel">Last 7 days</div>
+</div>
+
+<div class="page-content">
+
+  <!-- WEEK STRIP -->
+  <div class="week-strip" id="weekStrip"></div>
+
+  <!-- DAY SUMMARY -->
+  <div class="day-summary" id="daySummary">
+    <div class="loading-state"><div class="spinner"></div><p>Loading...</p></div>
+  </div>
+
+  <!-- MEALS FOR DAY -->
+  <div class="section-label" id="mealSectionLabel">Meals</div>
+  <div id="histMeals"></div>
+
+  <!-- WEIGHT CHART -->
+  <div class="weight-chart-wrap">
+    <div class="chart-title">⚖️ Weight — Last 14 Days</div>
+    <div class="chart-area" id="chartArea">
+      <div class="no-chart">No weight data yet</div>
+    </div>
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <a href="/app.html" class="nav-item"><span class="icon">🏠</span>Today</a>
+  <a href="/history.html" class="nav-item active"><span class="icon">📅</span>History</a>
+  <a href="/profile.html" class="nav-item"><span class="icon">👤</span>Profile</a>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script src="/config.js"></script>
+<script>
+const session = requireAuth();
+const userId = session.user.id;
+
+let selectedDate = today();
+let allMeals = {};
+let weightData = [];
+let profile = { calorie_goal:2000, protein_goal:150, carbs_goal:250, fat_goal:65 };
+
+async function init() {
+  await loadProfile();
+  await Promise.all([loadWeekMeals(), loadWeightHistory()]);
+  renderWeekStrip();
+  await selectDay(today());
+  renderWeightChart();
+}
+
+async function loadProfile() {
+  try {
+    const r = await sbFetch(`profiles?id=eq.${userId}&select=*`);
+    if (r && r[0]) profile = { ...profile, ...r[0] };
+  } catch(e) {}
+}
+
+function getDateRange(days) {
+  const dates = [];
+  for (let i = days-1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    dates.push(d.toISOString().split('T')[0]);
+  }
+  return dates;
+}
+
+async function loadWeekMeals() {
+  const dates = getDateRange(7);
+  const from = dates[0], to = dates[dates.length-1];
+  try {
+    const rows = await sbFetch(`meal_logs?user_id=eq.${userId}&logged_at=gte.${from}&logged_at=lte.${to}&select=*&order=logged_at.asc`);
+    if (rows) rows.forEach(m => { if (!allMeals[m.logged_at]) allMeals[m.logged_at] = []; allMeals[m.logged_at].push(m); });
+  } catch(e) {}
+}
+
+async function loadMealsForDate(date) {
+  if (allMeals[date] !== undefined) return;
+  try {
+    const rows = await sbFetch(`meal_logs?user_id=eq.${userId}&logged_at=eq.${date}&select=*&order=created_at.asc`);
+    allMeals[date] = rows || [];
+  } catch(e) { allMeals[date] = []; }
+}
+
+async function loadWeightHistory() {
+  try {
+    const from = getDateRange(14)[0];
+    const rows = await sbFetch(`weight_logs?user_id=eq.${userId}&logged_at=gte.${from}&select=logged_at,weight_kg&order=logged_at.asc`);
+    weightData = rows || [];
+  } catch(e) {}
+}
+
+function renderWeekStrip() {
+  const dates = getDateRange(7);
+  const strip = document.getElementById('weekStrip');
+  strip.innerHTML = dates.map(d => {
+    const dt = new Date(d + 'T12:00:00');
+    const dayName = dt.toLocaleDateString('en-NG',{weekday:'short'});
+    const dayNum = dt.getDate();
+    const hasMeals = allMeals[d] && allMeals[d].length > 0;
+    const isActive = d === selectedDate;
+    return `<div class="day-pill ${hasMeals?'has-data':''} ${isActive?'active':''}" onclick="selectDay('${d}')" id="pill-${d}">
+      <div class="d-name">${dayName}</div>
+      <div class="d-num">${dayNum}</div>
+      <div class="d-dot"></div>
+    </div>`;
+  }).join('');
+}
+
+async function selectDay(date) {
+  selectedDate = date;
+  // update pills
+  document.querySelectorAll('.day-pill').forEach(p => p.classList.remove('active'));
+  const pill = document.getElementById('pill-' + date);
+  if (pill) pill.classList.add('active');
+
+  // load if needed
+  if (allMeals[date] === undefined) await loadMealsForDate(date);
+
+  renderDaySummary(date);
+  renderHistMeals(date);
+}
+
+function renderDaySummary(date) {
+  const meals = allMeals[date] || [];
+  const t = { cal:0, prot:0, carbs:0, fat:0 };
+  meals.forEach(m => { t.cal += m.calories; t.prot += (m.protein||0); t.carbs += (m.carbs||0); t.fat += (m.fat||0); });
+
+  const dt = new Date(date + 'T12:00:00');
+  const isToday = date === today();
+  const label = isToday ? 'Today' : dt.toLocaleDateString('en-NG',{weekday:'long', day:'numeric', month:'short'});
+
+  const calPct = Math.min(t.cal / profile.calorie_goal * 100, 100);
+  const protPct = Math.min(t.prot / profile.protein_goal * 100, 100);
+  const carbPct = Math.min(t.carbs / profile.carbs_goal * 100, 100);
+  const fatPct = Math.min(t.fat / profile.fat_goal * 100, 100);
+
+  document.getElementById('daySummary').innerHTML = `
+    <div class="day-summary-head">
+      <div class="day-date">${label}</div>
+      <div>
+        <div class="day-cal">${t.cal} kcal</div>
+        <div style="font-size:0.73rem;color:var(--muted);text-align:right">/ ${profile.calorie_goal} goal</div>
+      </div>
+    </div>
+    <div class="prog-bar" style="margin-bottom:16px">
+      <div class="prog-fill" style="width:${calPct}%;background:${t.cal > profile.calorie_goal ? 'var(--danger)' : 'var(--accent)'}"></div>
+    </div>
+    <div class="macro-bars">
+      <div class="macro-bar-row">
+        <div class="macro-bar-label" style="color:var(--accent3)">Protein</div>
+        <div class="macro-bar-wrap"><div class="prog-bar"><div class="prog-fill" style="width:${protPct}%;background:var(--accent3)"></div></div></div>
+        <div class="macro-bar-val" style="color:var(--accent3)">${t.prot}g</div>
+      </div>
+      <div class="macro-bar-row">
+        <div class="macro-bar-label" style="color:var(--accent2)">Carbs</div>
+        <div class="macro-bar-wrap"><div class="prog-bar"><div class="prog-fill" style="width:${carbPct}%;background:var(--accent2)"></div></div></div>
+        <div class="macro-bar-val" style="color:var(--accent2)">${t.carbs}g</div>
+      </div>
+      <div class="macro-bar-row">
+        <div class="macro-bar-label" style="color:var(--yellow)">Fat</div>
+        <div class="macro-bar-wrap"><div class="prog-bar"><div class="prog-fill" style="width:${fatPct}%;background:var(--yellow)"></div></div></div>
+        <div class="macro-bar-val" style="color:var(--yellow)">${t.fat}g</div>
+      </div>
+    </div>`;
+
+  document.getElementById('mealSectionLabel').textContent = `${label} · ${meals.length} meal${meals.length!==1?'s':''}`;
+}
+
+function renderHistMeals(date) {
+  const meals = allMeals[date] || [];
+  const el = document.getElementById('histMeals');
+  if (!meals.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><p>No meals logged on this day.</p></div>';
+    return;
+  }
+  el.innerHTML = meals.map(m => `
+    <div class="hist-meal">
+      <div class="hm-icon">🍽️</div>
+      <div class="hm-info">
+        <div class="hm-name">${m.meal_name}</div>
+        <div class="hm-macro">P:${m.protein||0}g · C:${m.carbs||0}g · F:${m.fat||0}g</div>
+      </div>
+      <div class="hm-cal">${m.calories} kcal</div>
+    </div>`).join('');
+}
+
+function renderWeightChart() {
+  const area = document.getElementById('chartArea');
+  if (!weightData.length) return;
+
+  const W = area.offsetWidth || 300, H = 120;
+  const pad = { top:16, bottom:28, left:36, right:12 };
+  const weights = weightData.map(d => d.weight_kg);
+  const minW = Math.min(...weights) - 1;
+  const maxW = Math.max(...weights) + 1;
+  const range = maxW - minW || 1;
+
+  const pts = weightData.map((d, i) => {
+    const x = pad.left + (i / Math.max(weightData.length-1,1)) * (W - pad.left - pad.right);
+    const y = pad.top + (1 - (d.weight_kg - minW) / range) * (H - pad.top - pad.bottom);
+    return { x, y, ...d };
+  });
+
+  const path = pts.map((p,i) => `${i===0?'M':'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const fillPath = path + ` L${pts[pts.length-1].x.toFixed(1)},${(H-pad.bottom).toFixed(1)} L${pts[0].x.toFixed(1)},${(H-pad.bottom).toFixed(1)} Z`;
+
+  area.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    <defs>
+      <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#5bff8f" stop-opacity="0.25"/>
+        <stop offset="100%" stop-color="#5bff8f" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path d="${fillPath}" fill="url(#wg)"/>
+    <path d="${path}" fill="none" stroke="#5bff8f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="#5bff8f"/>`).join('')}
+    ${pts.map(p => {
+      const dt = new Date(p.logged_at + 'T12:00:00');
+      const lbl = dt.toLocaleDateString('en-NG',{day:'numeric',month:'short'});
+      const showLabel = pts.length <= 7 || pts.indexOf(p) % Math.ceil(pts.length/5) === 0 || pts.indexOf(p) === pts.length-1;
+      return showLabel ? `<text x="${p.x.toFixed(1)}" y="${(H-6).toFixed(1)}" font-size="9" fill="#6b7d72" text-anchor="middle" font-family="Instrument Sans,sans-serif">${lbl}</text>` : '';
+    }).join('')}
+    <text x="${pad.left - 4}" y="${pad.top.toFixed(1)}" font-size="9" fill="#6b7d72" text-anchor="end" font-family="Instrument Sans,sans-serif">${maxW.toFixed(1)}</text>
+    <text x="${pad.left - 4}" y="${(H - pad.bottom).toFixed(1)}" font-size="9" fill="#6b7d72" text-anchor="end" font-family="Instrument Sans,sans-serif">${minW.toFixed(1)}</text>
+  </svg>`;
+}
+
+init();
+</script>
+</body>
+</html>

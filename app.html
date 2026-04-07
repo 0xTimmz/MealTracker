@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>NutriScan — Today</title>
+<link rel="manifest" href="/manifest.json"/>
+<meta name="theme-color" content="#5bff8f"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+<link rel="stylesheet" href="/style.css"/>
+<style>
+/* ── RING SECTION ── */
+.ring-section {
+  display:flex; gap:24px; align-items:center;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; padding:24px 20px; margin-bottom:14px;
+}
+.ring-wrap { position:relative; flex-shrink:0; }
+.ring-wrap svg { transform:rotate(-90deg); display:block; }
+.ring-center {
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; text-align:center; pointer-events:none;
+}
+.ring-cal { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:800; color:var(--accent); line-height:1; }
+.ring-sub { font-size:0.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:3px; }
+.ring-stats { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.stat-box { background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:12px 14px; }
+.stat-box .s-label { font-size:0.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; }
+.stat-box .s-val { font-family:'Syne',sans-serif; font-size:1.1rem; font-weight:700; margin-top:3px; }
+.s-prot .s-val { color:var(--accent3); }
+.s-carb .s-val { color:var(--accent2); }
+.s-fat .s-val { color:var(--yellow); }
+.s-rem .s-val { color:var(--accent); }
+
+/* ── SCAN ZONE ── */
+.scan-zone {
+  background:var(--surface); border:2px dashed var(--border);
+  border-radius:20px; padding:28px 20px; text-align:center;
+  margin-bottom:14px; cursor:pointer;
+  transition:border-color 0.25s, background 0.25s;
+}
+.scan-zone:hover,.scan-zone.over { border-color:var(--accent); background:var(--accent-dim); }
+.scan-icon { font-size:2.4rem; margin-bottom:8px; }
+.scan-zone h3 { font-family:'Syne',sans-serif; font-size:1rem; font-weight:700; }
+.scan-zone p { font-size:0.8rem; color:var(--muted); margin-top:5px; }
+.scan-btns { display:flex; gap:10px; justify-content:center; margin-top:16px; flex-wrap:wrap; }
+
+/* ── PREVIEW ── */
+#previewWrap {
+  display:none; border-radius:16px; overflow:hidden;
+  border:1px solid var(--border); margin-bottom:14px; position:relative; max-height:260px;
+}
+#previewImg { width:100%; max-height:260px; object-fit:cover; display:block; }
+.preview-rm {
+  position:absolute; top:10px; right:10px;
+  background:rgba(0,0,0,0.7); border:1px solid var(--border);
+  color:var(--text); border-radius:50%; width:30px; height:30px;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; font-size:0.85rem; z-index:5;
+}
+
+/* ── LOADING ── */
+#loadBox { display:none; margin-bottom:14px; }
+.load-inner { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:28px; text-align:center; }
+.load-tip { font-size:0.76rem; color:var(--muted); margin-top:8px; min-height:20px; }
+
+/* ── RESULT CARD ── */
+#resultCard {
+  display:none; background:var(--surface);
+  border:1px solid rgba(91,255,143,0.35); border-radius:20px; padding:20px;
+  margin-bottom:14px;
+  box-shadow:0 0 30px rgba(91,255,143,0.07);
+  animation:fadeUp 0.35s ease;
+}
+.result-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.result-head h3 { font-family:'Syne',sans-serif; font-size:0.95rem; font-weight:700; }
+.food-items { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+.food-row {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:10px 14px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.food-row .f-name { font-weight:500; font-size:0.9rem; }
+.food-row .f-portion { font-size:0.75rem; color:var(--muted); margin-top:2px; }
+.food-row .f-cal { font-family:'Syne',sans-serif; font-weight:700; color:var(--accent); font-size:0.95rem; white-space:nowrap; }
+.result-total { display:flex; justify-content:space-between; align-items:center; padding-top:12px; border-top:1px solid var(--border); }
+.total-num { font-family:'Syne',sans-serif; font-size:1.5rem; font-weight:800; color:var(--accent); }
+.result-note { background:var(--accent-dim); border:1px solid rgba(91,255,143,0.15); border-radius:10px; padding:10px 13px; font-size:0.78rem; color:var(--muted); margin-top:12px; line-height:1.6; }
+.add-btn { width:100%; margin-top:14px; padding:13px; background:var(--accent); color:#0a0c0b; border:none; border-radius:12px; font-family:'Syne',sans-serif; font-weight:700; font-size:0.92rem; cursor:pointer; transition:all 0.2s; }
+.add-btn:hover { background:#7bffa8; transform:translateY(-1px); }
+
+/* ── WATER TRACKER ── */
+.water-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:18px 20px; margin-bottom:14px; }
+.water-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+.water-title { font-family:'Syne',sans-serif; font-size:0.92rem; font-weight:700; }
+.water-count { font-family:'Syne',sans-serif; font-size:1.1rem; font-weight:800; color:var(--accent3); }
+.glasses-row { display:flex; gap:8px; flex-wrap:wrap; }
+.glass-btn {
+  width:36px; height:36px; border-radius:10px; border:1px solid var(--border);
+  background:var(--surface2); cursor:pointer; font-size:1.1rem;
+  display:flex; align-items:center; justify-content:center;
+  transition:all 0.15s;
+}
+.glass-btn.filled { background:rgba(79,195,247,0.15); border-color:rgba(79,195,247,0.4); }
+.glass-btn:active { transform:scale(0.9); }
+
+/* ── WEIGHT ── */
+.weight-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:18px 20px; margin-bottom:14px; }
+.weight-row { display:flex; gap:10px; align-items:center; }
+.weight-input-wrap { position:relative; flex:1; }
+.weight-unit { position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:0.85rem; pointer-events:none; }
+
+/* ── MEAL LOG ── */
+.log-entry {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:12px 16px;
+  display:flex; align-items:center; gap:14px;
+  animation:fadeUp 0.3s ease;
+}
+.log-entry + .log-entry { margin-top:8px; }
+.log-thumb { width:46px; height:46px; border-radius:10px; object-fit:cover; flex-shrink:0; }
+.log-placeholder { width:46px; height:46px; border-radius:10px; background:var(--surface2); border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; }
+.log-info { flex:1; min-width:0; }
+.log-name { font-weight:500; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.log-meta { font-size:0.73rem; color:var(--muted); margin-top:2px; }
+.log-cal { font-family:'Syne',sans-serif; font-weight:700; font-size:0.95rem; color:var(--accent); flex-shrink:0; }
+.log-del { background:none; border:none; color:var(--muted); cursor:pointer; font-size:0.95rem; padding:4px; flex-shrink:0; transition:color 0.2s; }
+.log-del:hover { color:var(--danger); }
+
+/* ── CALORIE OVER ── */
+.over-warn { background:rgba(255,82,82,0.08); border:1px solid rgba(255,82,82,0.2); border-radius:12px; padding:10px 14px; font-size:0.82rem; color:var(--danger); text-align:center; margin-bottom:14px; display:none; }
+
+@media(max-width:400px){
+  .ring-section{flex-direction:column;}
+  .ring-stats{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div>
+    <div class="page-title">Nutri<span>Scan</span></div>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:2px" id="headerDate"></div>
+  </div>
+  <a href="/profile.html" style="text-decoration:none">
+    <div style="width:36px;height:36px;border-radius:50%;background:var(--accent-dim);border:1px solid rgba(91,255,143,0.3);display:flex;align-items:center;justify-content:center;font-size:1rem;cursor:pointer;">👤</div>
+  </a>
+</div>
+
+<div class="page-content">
+
+  <!-- RING -->
+  <div class="ring-section">
+    <div class="ring-wrap">
+      <svg width="114" height="114" viewBox="0 0 114 114">
+        <circle cx="57" cy="57" r="48" fill="none" stroke="#1f2421" stroke-width="9"/>
+        <circle id="ringArc" cx="57" cy="57" r="48" fill="none" stroke="#5bff8f" stroke-width="9"
+          stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="301.6"
+          style="transition:stroke-dashoffset 0.8s cubic-bezier(0.4,0,0.2,1);filter:drop-shadow(0 0 6px rgba(91,255,143,0.5))"/>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-cal" id="ringCal">0</div>
+        <div class="ring-sub">kcal eaten</div>
+      </div>
+    </div>
+    <div class="ring-stats">
+      <div class="stat-box s-rem">
+        <div class="s-label">Remaining</div>
+        <div class="s-val" id="statRem">—</div>
+      </div>
+      <div class="stat-box s-prot">
+        <div class="s-label">Protein</div>
+        <div class="s-val" id="statProt">0g</div>
+      </div>
+      <div class="stat-box s-carb">
+        <div class="s-label">Carbs</div>
+        <div class="s-val" id="statCarbs">0g</div>
+      </div>
+      <div class="stat-box s-fat">
+        <div class="s-label">Fat</div>
+        <div class="s-val" id="statFat">0g</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="over-warn" id="overWarn">⚠ You've exceeded your calorie goal for today!</div>
+
+  <!-- SCAN ZONE -->
+  <div class="scan-zone" id="scanZone">
+    <div class="scan-icon">📷</div>
+    <h3>Scan Your Plate</h3>
+    <p>AI identifies Nigerian &amp; international foods — no manual entry needed</p>
+    <div class="scan-btns">
+      <button class="btn btn-accent" onclick="document.getElementById('fileInput').click()">📁 Upload Photo</button>
+      <button class="btn btn-outline" onclick="document.getElementById('camInput').click()">📸 Camera</button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none"/>
+    <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none"/>
+  </div>
+
+  <!-- PREVIEW -->
+  <div id="previewWrap">
+    <img id="previewImg" src="" alt="food"/>
+    <div class="preview-rm" onclick="clearScan()">✕</div>
+  </div>
+
+  <!-- LOADING -->
+  <div id="loadBox">
+    <div class="load-inner">
+      <div class="spinner" style="margin:0 auto 14px"></div>
+      <p style="color:var(--muted);font-size:0.85rem">Analysing your food...</p>
+      <p class="load-tip" id="loadTip"></p>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="resultCard"></div>
+
+  <!-- WATER -->
+  <div class="water-card">
+    <div class="water-head">
+      <div>
+        <div class="water-title">💧 Water Intake</div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-top:3px">Tap glasses to log</div>
+      </div>
+      <div class="water-count"><span id="waterCount">0</span> / <span id="waterGoal">8</span></div>
+    </div>
+    <div class="glasses-row" id="glassesRow"></div>
+  </div>
+
+  <!-- WEIGHT -->
+  <div class="weight-card">
+    <div style="font-family:'Syne',sans-serif;font-size:0.92rem;font-weight:700;margin-bottom:12px">⚖️ Log Weight</div>
+    <div class="weight-row">
+      <div class="weight-input-wrap">
+        <input class="input" id="weightInput" type="number" step="0.1" placeholder="e.g. 72.5" style="padding-right:42px"/>
+        <span class="weight-unit">kg</span>
+      </div>
+      <button class="btn btn-accent" onclick="logWeight()">Save</button>
+    </div>
+    <div id="todayWeight" style="font-size:0.8rem;color:var(--muted);margin-top:10px"></div>
+  </div>
+
+  <!-- MEAL LOG -->
+  <div style="margin-bottom:10px" class="section-label">Today's Meals</div>
+  <div id="mealLog"></div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <a href="/app.html" class="nav-item active"><span class="icon">🏠</span>Today</a>
+  <a href="/history.html" class="nav-item"><span class="icon">📅</span>History</a>
+  <a href="/profile.html" class="nav-item"><span class="icon">👤</span>Profile</a>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script src="/config.js"></script>
+<script>
+const session = requireAuth();
+const userId = session.user.id;
+
+// ── STATE ──
+let profile = { calorie_goal:2000, protein_goal:150, carbs_goal:250, fat_goal:65, water_goal:8 };
+let meals = [];
+let waterGlasses = 0;
+let totals = { cal:0, prot:0, carbs:0, fat:0 };
+let pendingResult = null;
+let currentImgSrc = null;
+let currentImgB64 = null;
+
+const TIPS = [
+  "Recognising Nigerian dishes — Jollof, Egusi, Eba, Suya... 🇳🇬",
+  "Estimating portion sizes from your plate...",
+  "Calculating calories, protein, carbs & fat...",
+  "Cross-referencing Nigerian food database..."
+];
+
+document.getElementById('headerDate').textContent = formatDate(today());
+
+// ── LOAD DATA ──
+async function init() {
+  await loadProfile();
+  await Promise.all([loadMeals(), loadWater(), loadWeight()]);
+  updateRing();
+  renderWater();
+  renderMeals();
+}
+
+async function loadProfile() {
+  try {
+    const rows = await sbFetch(`profiles?id=eq.${userId}&select=*`);
+    if (rows && rows[0]) profile = { ...profile, ...rows[0] };
+    document.getElementById('waterGoal').textContent = profile.water_goal;
+  } catch(e) {}
+}
+
+async function loadMeals() {
+  try {
+    const rows = await sbFetch(`meal_logs?user_id=eq.${userId}&logged_at=eq.${today()}&select=*&order=created_at.asc`);
+    meals = rows || [];
+    meals.forEach(m => { totals.cal += m.calories; totals.prot += (m.protein||0); totals.carbs += (m.carbs||0); totals.fat += (m.fat||0); });
+  } catch(e) {}
+}
+
+async function loadWater() {
+  try {
+    const rows = await sbFetch(`water_logs?user_id=eq.${userId}&logged_at=eq.${today()}&select=glasses`);
+    waterGlasses = rows && rows[0] ? rows[0].glasses : 0;
+  } catch(e) {}
+}
+
+async function loadWeight() {
+  try {
+    const rows = await sbFetch(`weight_logs?user_id=eq.${userId}&logged_at=eq.${today()}&select=weight_kg`);
+    if (rows && rows[0]) document.getElementById('todayWeight').textContent = `Today: ${rows[0].weight_kg} kg`;
+  } catch(e) {}
+}
+
+// ── RING ──
+function updateRing() {
+  const goal = profile.calorie_goal;
+  const pct = Math.min(totals.cal / goal, 1);
+  const circ = 301.6;
+  const over = totals.cal > goal;
+  document.getElementById('ringArc').style.strokeDashoffset = circ - pct * circ;
+  document.getElementById('ringArc').style.stroke = over ? '#ff5252' : '#5bff8f';
+  document.getElementById('ringCal').textContent = totals.cal;
+  document.getElementById('ringCal').style.color = over ? 'var(--danger)' : 'var(--accent)';
+  document.getElementById('statRem').textContent = Math.max(0, goal - totals.cal);
+  document.getElementById('statProt').textContent = totals.prot + 'g';
+  document.getElementById('statCarbs').textContent = totals.carbs + 'g';
+  document.getElementById('statFat').textContent = totals.fat + 'g';
+  document.getElementById('overWarn').style.display = over ? 'block' : 'none';
+}
+
+// ── FILE HANDLING ──
+document.getElementById('fileInput').addEventListener('change', e => e.target.files[0] && handleFile(e.target.files[0]));
+document.getElementById('camInput').addEventListener('change', e => e.target.files[0] && handleFile(e.target.files[0]));
+
+const scanZone = document.getElementById('scanZone');
+scanZone.addEventListener('dragover', e => { e.preventDefault(); scanZone.classList.add('over'); });
+scanZone.addEventListener('dragleave', () => scanZone.classList.remove('over'));
+scanZone.addEventListener('drop', e => { e.preventDefault(); scanZone.classList.remove('over'); e.dataTransfer.files[0] && handleFile(e.dataTransfer.files[0]); });
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    currentImgSrc = ev.target.result;
+    currentImgB64 = currentImgSrc.split(',')[1];
+    document.getElementById('previewImg').src = currentImgSrc;
+    document.getElementById('previewWrap').style.display = 'block';
+    document.getElementById('resultCard').style.display = 'none';
+    analyseImage(currentImgB64);
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearScan() {
+  document.getElementById('previewWrap').style.display = 'none';
+  document.getElementById('resultCard').style.display = 'none';
+  pendingResult = null; currentImgSrc = null; currentImgB64 = null;
+}
+
+// ── AI ANALYSIS ──
+async function analyseImage(b64) {
+  document.getElementById('loadBox').style.display = 'block';
+  document.getElementById('resultCard').style.display = 'none';
+  let ti = 0;
+  const tipEl = document.getElementById('loadTip');
+  tipEl.textContent = TIPS[0];
+  const iv = setInterval(() => { ti = (ti+1)%TIPS.length; tipEl.textContent = TIPS[ti]; }, 1900);
+
+  const sys = `You are NutriScan, an expert food recognition and nutrition AI with deep knowledge of Nigerian cuisine and international foods.
+
+Nigerian foods you know well: Jollof Rice, Fried Rice, Ofada Rice, Egusi Soup, Okra Soup, Ogbono Soup, Ofe Onugbu, Eforiro, Edikaikong, Afang Soup, Banga Soup, Pepper Soup, Oha Soup, Nsala Soup, Groundnut Soup, Miyan Kuka, Tuwo Shinkafa, Tuwo Masara, Eba/Garri (from gari), Pounded Yam, Fufu, Amala, Semovita, Akpu, Moi Moi, Akara, Suya, Nkwobi, Isi Ewu, Abacha (African Salad), Ayamase Stew, Nigerian Tomato Stew, Dodo (Fried Plantain), Boli (Roasted Plantain), Coleslaw, Yam Porridge (Asaro), Beans Porridge, Ewa Agoyin, Agege Bread, Puff Puff, Chin Chin, Zobo, Kunu, Nigerian Chicken Stew, Fish Stew, Ofe Akwu, Catfish Pepper Soup, Goat Meat, Oxtail, Ofada Stew, Banga Rice, Coconut Rice, and many more.
+
+Rules for estimation:
+- Nigerian portions are typically generous — a plate of Jollof Rice is usually 250-350g cooked
+- Eba/Pounded Yam swallows come in large balls — typical is 200-300g
+- Soups are rich in oil — factor palm oil, crayfish, meats
+- Be ACCURATE and HONEST — never underestimate
+- List each distinct component separately (e.g. rice + stew + protein = 3 items)
+
+Respond ONLY in this exact JSON format (no markdown, no preamble):
+{
+  "foods": [
+    { "name": "Food Name", "portion": "description e.g. 1 large scoop (~280g)", "calories": 420, "protein": 14, "carbs": 72, "fat": 11 }
+  ],
+  "totalCalories": 420,
+  "totalProtein": 14,
+  "totalCarbs": 72,
+  "totalFat": 11,
+  "accuracy": "High",
+  "notes": "1-2 sentence note about estimation or dietary content"
+}
+accuracy values: "High" (clear image), "Medium" (partial), "Low" (blurry/unclear)
+If no food detected: { "error": "No food detected" }`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: sys,
+        messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
+          { type: 'text', text: 'Analyse this food image and return the nutrition JSON.' }
+        ]}]
+      })
+    });
+    clearInterval(iv);
+    document.getElementById('loadBox').style.display = 'none';
+    const data = await res.json();
+    const raw = data.content?.find(b => b.type === 'text')?.text || '{}';
+    const result = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    if (result.error) { showToast(result.error, 'error'); return; }
+    pendingResult = result;
+    renderResult(result);
+  } catch(e) {
+    clearInterval(iv);
+    document.getElementById('loadBox').style.display = 'none';
+    showToast('Could not analyse image. Try again.', 'error');
+  }
+}
+
+// ── RENDER RESULT ──
+function renderResult(r) {
+  const acMap = { High: 'badge-green', Medium: 'badge-orange', Low: 'badge-red' };
+  const card = document.getElementById('resultCard');
+  card.innerHTML = `
+    <div class="result-head">
+      <h3>🔍 Scan Result</h3>
+      <span class="badge ${acMap[r.accuracy]||'badge-green'}">${r.accuracy} Accuracy</span>
+    </div>
+    <div class="food-items">${r.foods.map(f=>`
+      <div class="food-row">
+        <div><div class="f-name">${f.name}</div><div class="f-portion">${f.portion}</div></div>
+        <div class="f-cal">${f.calories} kcal</div>
+      </div>`).join('')}
+    </div>
+    <div class="macro-row" style="margin-bottom:14px">
+      <div class="macro-chip">🥩 <b>${r.totalProtein}g</b> protein</div>
+      <div class="macro-chip">🌾 <b>${r.totalCarbs}g</b> carbs</div>
+      <div class="macro-chip">🫒 <b>${r.totalFat}g</b> fat</div>
+    </div>
+    <div class="result-total">
+      <span style="color:var(--muted);font-size:0.85rem">Total Calories</span>
+      <span class="total-num">${r.totalCalories} kcal</span>
+    </div>
+    ${r.notes ? `<div class="result-note">💡 ${r.notes}</div>` : ''}
+    <button class="add-btn" onclick="addMeal()">+ Add to Today's Log</button>`;
+  card.style.display = 'block';
+}
+
+// ── ADD MEAL ──
+async function addMeal() {
+  if (!pendingResult) return;
+  const r = pendingResult;
+  const name = r.foods.length === 1 ? r.foods[0].name : r.foods.map(f=>f.name).join(', ');
+  try {
+    const row = await sbFetch('meal_logs', {
+      method: 'POST',
+      body: JSON.stringify({
+        user_id: userId,
+        logged_at: today(),
+        meal_name: name,
+        foods: r.foods,
+        calories: r.totalCalories,
+        protein: r.totalProtein,
+        carbs: r.totalCarbs,
+        fat: r.totalFat,
+        image_url: null
+      })
+    });
+    if (row && row[0]) meals.push(row[0]);
+    totals.cal += r.totalCalories; totals.prot += r.totalProtein;
+    totals.carbs += r.totalCarbs; totals.fat += r.totalFat;
+    updateRing(); renderMeals();
+    clearScan();
+    showToast('Meal added ✓');
+    pendingResult = null;
+  } catch(e) { showToast('Error saving meal', 'error'); }
+}
+
+// ── DELETE MEAL ──
+async function deleteMeal(id) {
+  const m = meals.find(x => x.id === id);
+  if (!m) return;
+  try {
+    await sbFetch(`meal_logs?id=eq.${id}`, { method: 'DELETE' });
+    totals.cal -= m.calories; totals.prot -= (m.protein||0);
+    totals.carbs -= (m.carbs||0); totals.fat -= (m.fat||0);
+    meals = meals.filter(x => x.id !== id);
+    updateRing(); renderMeals();
+    showToast('Meal removed');
+  } catch(e) { showToast('Error removing meal', 'error'); }
+}
+
+// ── RENDER MEALS ──
+function renderMeals() {
+  const el = document.getElementById('mealLog');
+  if (!meals.length) {
+    el.innerHTML = '<div class="empty-state"><div class="empty-icon">🍽️</div><p>No meals logged yet.<br/>Scan your first plate!</p></div>';
+    return;
+  }
+  el.innerHTML = meals.map(m => `
+    <div class="log-entry">
+      <div class="log-placeholder">🍽️</div>
+      <div class="log-info">
+        <div class="log-name">${m.meal_name}</div>
+        <div class="log-meta">${m.protein||0}g protein · ${m.carbs||0}g carbs · ${m.fat||0}g fat</div>
+      </div>
+      <div class="log-cal">${m.calories}</div>
+      <button class="log-del" onclick="deleteMeal('${m.id}')">🗑</button>
+    </div>`).join('');
+}
+
+// ── WATER ──
+function renderWater() {
+  const goal = profile.water_goal;
+  document.getElementById('waterCount').textContent = waterGlasses;
+  document.getElementById('waterGoal').textContent = goal;
+  const row = document.getElementById('glassesRow');
+  row.innerHTML = Array.from({length: goal}, (_,i) => `
+    <button class="glass-btn ${i < waterGlasses ? 'filled' : ''}" onclick="setWater(${i+1})">💧</button>`).join('');
+}
+
+async function setWater(n) {
+  waterGlasses = n;
+  renderWater();
+  try {
+    // upsert water log
+    const existing = await sbFetch(`water_logs?user_id=eq.${userId}&logged_at=eq.${today()}&select=id`);
+    if (existing && existing[0]) {
+      await sbFetch(`water_logs?id=eq.${existing[0].id}`, { method: 'PATCH', body: JSON.stringify({ glasses: n }) });
+    } else {
+      await sbFetch('water_logs', { method: 'POST', body: JSON.stringify({ user_id: userId, logged_at: today(), glasses: n }) });
+    }
+  } catch(e) {}
+}
+
+// ── WEIGHT ──
+async function logWeight() {
+  const w = parseFloat(document.getElementById('weightInput').value);
+  if (!w || w < 20 || w > 300) return showToast('Enter a valid weight (20-300 kg)', 'error');
+  try {
+    const existing = await sbFetch(`weight_logs?user_id=eq.${userId}&logged_at=eq.${today()}&select=id`);
+    if (existing && existing[0]) {
+      await sbFetch(`weight_logs?id=eq.${existing[0].id}`, { method: 'PATCH', body: JSON.stringify({ weight_kg: w }) });
+    } else {
+      await sbFetch('weight_logs', { method: 'POST', body: JSON.stringify({ user_id: userId, logged_at: today(), weight_kg: w }) });
+    }
+    document.getElementById('todayWeight').textContent = `Today: ${w} kg`;
+    document.getElementById('weightInput').value = '';
+    showToast(`Weight saved: ${w} kg`);
+  } catch(e) { showToast('Error saving weight', 'error'); }
+}
+
+init();
+</script>
+</body>
+</html>

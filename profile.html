@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>NutriScan — Profile</title>
+<link rel="manifest" href="/manifest.json"/>
+<meta name="theme-color" content="#5bff8f"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+<link rel="stylesheet" href="/style.css"/>
+<style>
+.avatar-section {
+  display:flex; flex-direction:column; align-items:center;
+  padding:28px 20px 20px; text-align:center;
+}
+.avatar {
+  width:80px; height:80px; border-radius:50%;
+  background:linear-gradient(135deg, rgba(91,255,143,0.25), rgba(91,255,143,0.05));
+  border:2px solid rgba(91,255,143,0.3);
+  display:flex; align-items:center; justify-content:center;
+  font-size:2.2rem; margin-bottom:14px;
+  box-shadow:0 0 30px rgba(91,255,143,0.12);
+}
+.user-name { font-family:'Syne',sans-serif; font-size:1.3rem; font-weight:800; }
+.user-email { font-size:0.82rem; color:var(--muted); margin-top:4px; }
+
+.stats-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:14px; }
+.stat-mini { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 12px; text-align:center; }
+.stat-mini .s-n { font-family:'Syne',sans-serif; font-size:1.2rem; font-weight:800; color:var(--accent); }
+.stat-mini .s-l { font-size:0.68rem; color:var(--muted); margin-top:3px; text-transform:uppercase; letter-spacing:0.5px; }
+
+.goals-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:20px; margin-bottom:14px; }
+.goals-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+.goal-field label { display:block; font-size:0.72rem; color:var(--muted); margin-bottom:6px; letter-spacing:0.5px; text-transform:uppercase; }
+.goal-field .unit { position:relative; }
+.goal-unit-label { position:absolute; right:14px; top:50%; transform:translateY(-50%); font-size:0.8rem; color:var(--muted); pointer-events:none; }
+
+.section-card { background:var(--surface); border:1px solid var(--border); border-radius:20px; overflow:hidden; margin-bottom:14px; }
+.menu-item {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 20px; cursor:pointer; transition:background 0.15s;
+  text-decoration:none; color:var(--text);
+}
+.menu-item:not(:last-child) { border-bottom:1px solid var(--border); }
+.menu-item:hover { background:var(--surface2); }
+.menu-item-left { display:flex; align-items:center; gap:12px; }
+.menu-item-icon { font-size:1.1rem; }
+.menu-item-label { font-size:0.9rem; font-weight:500; }
+.menu-item-sub { font-size:0.75rem; color:var(--muted); margin-top:1px; }
+.menu-arrow { color:var(--muted); font-size:0.8rem; }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="page-title">Profile</div>
+  <button class="btn btn-ghost" onclick="saveGoals()" id="saveBtn" style="display:none">Save</button>
+</div>
+
+<div class="page-content">
+
+  <div class="avatar-section fade-up">
+    <div class="avatar">🥗</div>
+    <div class="user-name" id="userName">—</div>
+    <div class="user-email" id="userEmail">—</div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row fade-up">
+    <div class="stat-mini">
+      <div class="s-n" id="statMeals">—</div>
+      <div class="s-l">Meals Today</div>
+    </div>
+    <div class="stat-mini">
+      <div class="s-n" id="statCalToday">—</div>
+      <div class="s-l">Cal Today</div>
+    </div>
+    <div class="stat-mini">
+      <div class="s-n" id="statDaysLogged">—</div>
+      <div class="s-l">Days Logged</div>
+    </div>
+  </div>
+
+  <!-- GOALS -->
+  <div class="goals-card fade-up">
+    <div style="font-family:'Syne',sans-serif;font-size:0.92rem;font-weight:700">🎯 Daily Goals</div>
+    <div class="goals-grid">
+      <div class="goal-field">
+        <label>Calories</label>
+        <div class="unit">
+          <input class="input" id="gCal" type="number" oninput="markDirty()"/>
+          <span class="goal-unit-label">kcal</span>
+        </div>
+      </div>
+      <div class="goal-field">
+        <label>Protein</label>
+        <div class="unit">
+          <input class="input" id="gProt" type="number" oninput="markDirty()"/>
+          <span class="goal-unit-label">g</span>
+        </div>
+      </div>
+      <div class="goal-field">
+        <label>Carbs</label>
+        <div class="unit">
+          <input class="input" id="gCarbs" type="number" oninput="markDirty()"/>
+          <span class="goal-unit-label">g</span>
+        </div>
+      </div>
+      <div class="goal-field">
+        <label>Fat</label>
+        <div class="unit">
+          <input class="input" id="gFat" type="number" oninput="markDirty()"/>
+          <span class="goal-unit-label">g</span>
+        </div>
+      </div>
+      <div class="goal-field">
+        <label>Water (glasses)</label>
+        <div class="unit">
+          <input class="input" id="gWater" type="number" oninput="markDirty()"/>
+          <span class="goal-unit-label">gl</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <div class="section-card fade-up">
+    <div class="menu-item" onclick="exportData()">
+      <div class="menu-item-left">
+        <span class="menu-item-icon">📥</span>
+        <div>
+          <div class="menu-item-label">Export Data</div>
+          <div class="menu-item-sub">Download your meal history as CSV</div>
+        </div>
+      </div>
+      <span class="menu-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="clearToday()">
+      <div class="menu-item-left">
+        <span class="menu-item-icon">🗑️</span>
+        <div>
+          <div class="menu-item-label">Clear Today's Log</div>
+          <div class="menu-item-sub">Remove all meals logged today</div>
+        </div>
+      </div>
+      <span class="menu-arrow">›</span>
+    </div>
+    <div class="menu-item" onclick="signOut()">
+      <div class="menu-item-left">
+        <span class="menu-item-icon">🚪</span>
+        <div>
+          <div class="menu-item-label" style="color:var(--danger)">Sign Out</div>
+          <div class="menu-item-sub">Log out of your account</div>
+        </div>
+      </div>
+      <span class="menu-arrow">›</span>
+    </div>
+  </div>
+
+  <div style="text-align:center;color:var(--muted);font-size:0.72rem;padding:12px 0 8px">
+    NutriScan v1.0 · Made with 🤖 Claude AI
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <a href="/app.html" class="nav-item"><span class="icon">🏠</span>Today</a>
+  <a href="/history.html" class="nav-item"><span class="icon">📅</span>History</a>
+  <a href="/profile.html" class="nav-item active"><span class="icon">👤</span>Profile</a>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script src="/config.js"></script>
+<script>
+const session = requireAuth();
+const userId = session.user.id;
+const user = session.user;
+
+let profile = {};
+let dirty = false;
+
+function markDirty() {
+  dirty = true;
+  document.getElementById('saveBtn').style.display = 'inline-flex';
+}
+
+async function init() {
+  // Set user info
+  document.getElementById('userName').textContent = user.user_metadata?.name || user.email.split('@')[0];
+  document.getElementById('userEmail').textContent = user.email;
+
+  // Load profile
+  try {
+    const rows = await sbFetch(`profiles?id=eq.${userId}&select=*`);
+    if (rows && rows[0]) {
+      profile = rows[0];
+      document.getElementById('gCal').value = profile.calorie_goal || 2000;
+      document.getElementById('gProt').value = profile.protein_goal || 150;
+      document.getElementById('gCarbs').value = profile.carbs_goal || 250;
+      document.getElementById('gFat').value = profile.fat_goal || 65;
+      document.getElementById('gWater').value = profile.water_goal || 8;
+    }
+  } catch(e) {}
+
+  // Load stats
+  try {
+    const meals = await sbFetch(`meal_logs?user_id=eq.${userId}&logged_at=eq.${today()}&select=calories`);
+    const totalCal = (meals||[]).reduce((s,m) => s + m.calories, 0);
+    document.getElementById('statMeals').textContent = (meals||[]).length;
+    document.getElementById('statCalToday').textContent = totalCal;
+  } catch(e) {}
+
+  try {
+    const days = await sbFetch(`meal_logs?user_id=eq.${userId}&select=logged_at`);
+    const unique = new Set((days||[]).map(d => d.logged_at));
+    document.getElementById('statDaysLogged').textContent = unique.size;
+  } catch(e) {}
+}
+
+async function saveGoals() {
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving...'; btn.disabled = true;
+  try {
+    await sbFetch(`profiles?id=eq.${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        calorie_goal: +document.getElementById('gCal').value || 2000,
+        protein_goal: +document.getElementById('gProt').value || 150,
+        carbs_goal: +document.getElementById('gCarbs').value || 250,
+        fat_goal: +document.getElementById('gFat').value || 65,
+        water_goal: +document.getElementById('gWater').value || 8,
+      })
+    });
+    showToast('Goals saved ✓');
+    dirty = false;
+    btn.style.display = 'none';
+  } catch(e) { showToast('Error saving goals', 'error'); }
+  btn.textContent = 'Save'; btn.disabled = false;
+}
+
+async function clearToday() {
+  if (!confirm('Clear all meals logged today?')) return;
+  try {
+    await sbFetch(`meal_logs?user_id=eq.${userId}&logged_at=eq.${today()}`, { method: 'DELETE' });
+    showToast('Today\'s log cleared');
+    init();
+  } catch(e) { showToast('Error clearing log', 'error'); }
+}
+
+async function exportData() {
+  try {
+    const rows = await sbFetch(`meal_logs?user_id=eq.${userId}&select=*&order=logged_at.desc`);
+    if (!rows || !rows.length) return showToast('No data to export', 'error');
+    const csv = ['Date,Meal,Calories,Protein(g),Carbs(g),Fat(g)']
+      .concat(rows.map(r => `${r.logged_at},"${r.meal_name}",${r.calories},${r.protein||0},${r.carbs||0},${r.fat||0}`))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `nutriscan-export-${today()}.csv`;
+    a.click();
+    showToast('Export downloaded ✓');
+  } catch(e) { showToast('Export failed', 'error'); }
+}
+
+function signOut() {
+  if (!confirm('Sign out?')) return;
+  clearSession();
+  window.location.href = '/index.html';
+}
+
+init();
+</script>
+</body>
+</html>
